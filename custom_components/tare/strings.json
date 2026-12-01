@@ -1,0 +1,253 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": {
+        "title": "Set up the scale",
+        "description": "Add the Lefu CF577 scale at {address}? Tare talks to it directly over Bluetooth: nothing is sent to the manufacturer and readings stay in Home Assistant."
+      },
+      "user": {
+        "title": "Choose a scale",
+        "description": "Step on the scale briefly to wake it if it is not listed. Devices marked Untested are other Bluetooth devices nearby: choose one only if it is a scale you want to try. It may not work, and its diagnostics are what a developer needs to add support for it.",
+        "data": {
+          "address": "Scale"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This scale is already set up.",
+      "no_devices_found": "No CF577 scale found. Step on it to wake it and try again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Assign readings",
+        "description": "These weigh-ins belong to nobody set up here: they were taken as a guest, or under a profile that was on the scale before Tare. Choose the ones that are one person's and who that is.",
+        "data": {
+          "readings": "Readings",
+          "person": "Belongs to"
+        }
+      }
+    },
+    "abort": {
+      "no_people": "Add a person first, then assign readings to them.",
+      "no_unassigned_readings": "There are no unassigned readings.",
+      "readings_assigned": "Moved {count} reading(s) to {name}."
+    }
+  },
+  "config_subentries": {
+    "person": {
+      "initiate_flow": {
+        "user": "Add person",
+        "reconfigure": "Edit person"
+      },
+      "entry_type": "Person",
+      "step": {
+        "user": {
+          "title": "Add a person",
+          "description": "The profile is sent to the scale the next time it wakes. People then pick themselves on the scale before weighing.",
+          "data": {
+            "name": "Name",
+            "sex": "Sex",
+            "birth_date": "Date of birth",
+            "height_cm": "Height",
+            "avatar": "Avatar"
+          },
+          "data_description": {
+            "name": "Shown on the scale's screen.",
+            "sex": "Used by the body-composition calculation.",
+            "birth_date": "Type it as 1985-03-14 or 14/03/1985. Age is worked out from this, so it never needs updating.",
+            "avatar": "Which of the scale's built-in icons to show (0-9)."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit person",
+          "data": {
+            "name": "Name",
+            "sex": "Sex",
+            "birth_date": "Date of birth",
+            "height_cm": "Height",
+            "avatar": "Avatar"
+          },
+          "data_description": {
+            "name": "Shown on the scale's screen.",
+            "sex": "Used by the body-composition calculation.",
+            "birth_date": "Type it as 1985-03-14 or 14/03/1985. Age is worked out from this, so it never needs updating.",
+            "avatar": "Which of the scale's built-in icons to show (0-9)."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Saved. The scale is updated the next time it wakes."
+      },
+      "error": {
+        "invalid_birth_date": "Enter a date of birth like 1985-03-14 or 14/03/1985. The person must be between 6 and 99 years old."
+      }
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "male": "Male",
+        "female": "Female"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "weight": {
+        "name": "Weight"
+      },
+      "heart_rate": {
+        "name": "Heart rate"
+      },
+      "measured_at": {
+        "name": "Last measured"
+      },
+      "composition_measured_at": {
+        "name": "Body composition measured"
+      },
+      "readings": {
+        "name": "Readings stored"
+      },
+      "bmi": {
+        "name": "BMI"
+      },
+      "body_fat_percent": {
+        "name": "Body fat"
+      },
+      "fat_mass_kg": {
+        "name": "Fat mass"
+      },
+      "fat_free_mass_kg": {
+        "name": "Fat-free mass"
+      },
+      "water_percent": {
+        "name": "Body water"
+      },
+      "water_kg": {
+        "name": "Water mass"
+      },
+      "muscle_percent": {
+        "name": "Muscle"
+      },
+      "muscle_mass_kg": {
+        "name": "Muscle mass"
+      },
+      "skeletal_muscle_kg": {
+        "name": "Skeletal muscle"
+      },
+      "protein_percent": {
+        "name": "Protein"
+      },
+      "protein_kg": {
+        "name": "Protein mass"
+      },
+      "bone_kg": {
+        "name": "Bone mass"
+      },
+      "mineral_kg": {
+        "name": "Mineral mass"
+      },
+      "subcutaneous_fat_percent": {
+        "name": "Subcutaneous fat"
+      },
+      "visceral_fat_level": {
+        "name": "Visceral fat level"
+      },
+      "bmr_kcal": {
+        "name": "Basal metabolic rate"
+      },
+      "body_age_years": {
+        "name": "Body age"
+      },
+      "body_score": {
+        "name": "Body score"
+      },
+      "ideal_weight_kg": {
+        "name": "Ideal weight"
+      },
+      "last_sync": {
+        "name": "Last sync"
+      },
+      "unassigned_readings": {
+        "name": "Unassigned readings"
+      },
+      "impedance_right_arm_20khz": {
+        "name": "Impedance, right arm, 20 kHz"
+      },
+      "impedance_right_arm_100khz": {
+        "name": "Impedance, right arm, 100 kHz"
+      },
+      "impedance_left_arm_20khz": {
+        "name": "Impedance, left arm, 20 kHz"
+      },
+      "impedance_left_arm_100khz": {
+        "name": "Impedance, left arm, 100 kHz"
+      },
+      "impedance_trunk_20khz": {
+        "name": "Impedance, trunk, 20 kHz"
+      },
+      "impedance_trunk_100khz": {
+        "name": "Impedance, trunk, 100 kHz"
+      },
+      "impedance_right_leg_20khz": {
+        "name": "Impedance, right leg, 20 kHz"
+      },
+      "impedance_right_leg_100khz": {
+        "name": "Impedance, right leg, 100 kHz"
+      },
+      "impedance_left_leg_20khz": {
+        "name": "Impedance, left leg, 20 kHz"
+      },
+      "impedance_left_leg_100khz": {
+        "name": "Impedance, left leg, 100 kHz"
+      },
+      "right_arm_fat_kg": {
+        "name": "Fat, right arm"
+      },
+      "right_arm_muscle_kg": {
+        "name": "Muscle, right arm"
+      },
+      "left_arm_fat_kg": {
+        "name": "Fat, left arm"
+      },
+      "left_arm_muscle_kg": {
+        "name": "Muscle, left arm"
+      },
+      "trunk_fat_kg": {
+        "name": "Fat, trunk"
+      },
+      "trunk_muscle_kg": {
+        "name": "Muscle, trunk"
+      },
+      "right_leg_fat_kg": {
+        "name": "Fat, right leg"
+      },
+      "right_leg_muscle_kg": {
+        "name": "Muscle, right leg"
+      },
+      "left_leg_fat_kg": {
+        "name": "Fat, left leg"
+      },
+      "left_leg_muscle_kg": {
+        "name": "Muscle, left leg"
+      },
+      "skeletal_muscle_percent": {
+        "name": "Skeletal muscle rate"
+      },
+      "subcutaneous_fat_kg": {
+        "name": "Subcutaneous fat mass"
+      }
+    },
+    "button": {
+      "sync": {
+        "name": "Sync now"
+      },
+      "remove_unknown_users": {
+        "name": "Remove unknown users from scale"
+      }
+    }
+  }
+}

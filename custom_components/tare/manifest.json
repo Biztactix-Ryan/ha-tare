@@ -1,0 +1,23 @@
+{
+  "domain": "tare",
+  "name": "Tare",
+  "bluetooth": [
+    {
+      "local_name": "CF577",
+      "connectable": true
+    }
+  ],
+  "codeowners": [
+    "@Biztactix-Ryan"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
+  "documentation": "https://github.com/Biztactix-Ryan/ha-tare",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Biztactix-Ryan/ha-tare/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
