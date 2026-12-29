@@ -23,7 +23,7 @@
     "step": {
       "init": {
         "title": "Assign readings",
-        "description": "These weigh-ins belong to nobody set up here: they were taken as a guest, or under a profile that was on the scale before Tare. Choose the ones that are one person's and who that is.",
+        "description": "Every weigh-in Tare has stored, newest first, with who it currently belongs to. Tick the ones that are filed wrongly or belong to nobody yet, and choose who they belong to. Choose Nobody to take readings away from a person, for example when someone else weighed in under their profile.",
         "data": {
           "readings": "Readings",
           "person": "Belongs to"
@@ -32,8 +32,9 @@
     },
     "abort": {
       "no_people": "Add a person first, then assign readings to them.",
-      "no_unassigned_readings": "There are no unassigned readings.",
-      "readings_assigned": "Moved {count} reading(s) to {name}."
+      "no_readings": "There are no readings yet.",
+      "readings_assigned": "Moved {count} reading(s) to {name}.",
+      "readings_unassigned": "{count} reading(s) now belong to nobody."
     }
   },
   "config_subentries": {
@@ -86,14 +87,6 @@
       }
     }
   },
-  "selector": {
-    "sex": {
-      "options": {
-        "male": "Male",
-        "female": "Female"
-      }
-    }
-  },
   "entity": {
     "sensor": {
       "weight": {
@@ -129,12 +122,6 @@
       "water_kg": {
         "name": "Water mass"
       },
-      "muscle_percent": {
-        "name": "Muscle"
-      },
-      "muscle_mass_kg": {
-        "name": "Muscle mass"
-      },
       "skeletal_muscle_kg": {
         "name": "Skeletal muscle"
       },
@@ -144,26 +131,11 @@
       "protein_kg": {
         "name": "Protein mass"
       },
-      "bone_kg": {
-        "name": "Bone mass"
-      },
       "mineral_kg": {
         "name": "Mineral mass"
       },
-      "subcutaneous_fat_percent": {
-        "name": "Subcutaneous fat"
-      },
-      "visceral_fat_level": {
-        "name": "Visceral fat level"
-      },
       "bmr_kcal": {
         "name": "Basal metabolic rate"
-      },
-      "body_age_years": {
-        "name": "Body age"
-      },
-      "body_score": {
-        "name": "Body score"
       },
       "ideal_weight_kg": {
         "name": "Ideal weight"
@@ -204,41 +176,82 @@
       "impedance_left_leg_100khz": {
         "name": "Impedance, left leg, 100 kHz"
       },
+      "skeletal_muscle_percent": {
+        "name": "Skeletal muscle share"
+      },
       "right_arm_fat_kg": {
         "name": "Fat, right arm"
       },
-      "right_arm_muscle_kg": {
-        "name": "Muscle, right arm"
+      "right_arm_lean_kg": {
+        "name": "Lean mass, right arm"
       },
       "left_arm_fat_kg": {
         "name": "Fat, left arm"
       },
-      "left_arm_muscle_kg": {
-        "name": "Muscle, left arm"
+      "left_arm_lean_kg": {
+        "name": "Lean mass, left arm"
       },
       "trunk_fat_kg": {
         "name": "Fat, trunk"
       },
-      "trunk_muscle_kg": {
-        "name": "Muscle, trunk"
+      "trunk_lean_kg": {
+        "name": "Lean mass, trunk"
       },
       "right_leg_fat_kg": {
         "name": "Fat, right leg"
       },
-      "right_leg_muscle_kg": {
-        "name": "Muscle, right leg"
+      "right_leg_lean_kg": {
+        "name": "Lean mass, right leg"
       },
       "left_leg_fat_kg": {
         "name": "Fat, left leg"
       },
-      "left_leg_muscle_kg": {
-        "name": "Muscle, left leg"
+      "left_leg_lean_kg": {
+        "name": "Lean mass, left leg"
       },
-      "skeletal_muscle_percent": {
-        "name": "Skeletal muscle rate"
+      "muscle_mass_kg": {
+        "name": "Soft lean mass"
       },
-      "subcutaneous_fat_kg": {
-        "name": "Subcutaneous fat mass"
+      "fat_mass_index": {
+        "name": "Fat mass index"
+      },
+      "fat_free_mass_index": {
+        "name": "Fat-free mass index"
+      },
+      "skeletal_muscle_index": {
+        "name": "Skeletal muscle index"
+      },
+      "body_fat_rating": {
+        "name": "Body fat rating",
+        "state": {
+          "underfat": "Underfat",
+          "healthy": "Healthy",
+          "overfat": "Overfat",
+          "obese": "Obese"
+        }
+      },
+      "muscle_rating": {
+        "name": "Muscle rating",
+        "state": {
+          "low": "Low",
+          "moderate": "Moderately low",
+          "normal": "Normal"
+        }
+      },
+      "fat_to_lose_kg": {
+        "name": "Fat above healthy range"
+      },
+      "muscle_to_gain_kg": {
+        "name": "Muscle below normal range"
+      },
+      "waist_to_height_ratio": {
+        "name": "Waist-to-height ratio"
+      },
+      "visceral_fat_area_cm2": {
+        "name": "Visceral fat area"
+      },
+      "waist_cm": {
+        "name": "Waist measurement"
       }
     },
     "button": {
@@ -247,6 +260,11 @@
       },
       "remove_unknown_users": {
         "name": "Remove unknown users from scale"
+      }
+    },
+    "number": {
+      "waist": {
+        "name": "Waist"
       }
     }
   }

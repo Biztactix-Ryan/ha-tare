@@ -30,7 +30,6 @@ from .const import (
     CONF_SEX,
     DOMAIN,
     MIN_SYNC_INTERVAL_SECONDS,
-    PRODUCT,
     SETTLE_SECONDS,
     SEX_MALE,
     SUBENTRY_PERSON,
@@ -125,6 +124,8 @@ class ScaleManager:
         self._pending: asyncio.Task | None = None
         self._last_attempt = 0.0
         self._values: dict[str, dict[str, Any]] = {}
+        #: Waist measurements in cm by person, set through each person's Waist number entity.
+        self.waist_cm: dict[str, float] = {}
         self.debug = DebugRecord()
         #: People the scale refused at the last sync (it was full, most likely).
         self.not_stored: list[str] = []
@@ -290,11 +291,22 @@ class ScaleManager:
 
     # --- values for the entities ---
 
+    @callback
+    def set_waist(self, subentry_id: str, waist_cm: float | None) -> None:
+        if waist_cm is None:
+            self.waist_cm.pop(subentry_id, None)
+        else:
+            self.waist_cm[subentry_id] = waist_cm
+        self._recompute()
+        async_dispatcher_send(self.hass, self.signal)
+
     def _recompute(self) -> None:
         self._values = {person.subentry_id: self._person_values(person) for person in self.people}
 
     def _person_values(self, person: Person) -> dict[str, Any]:
         values: dict[str, Any] = {"readings": len(self.store.for_user(person.user_id))}
+        if (waist := self.waist_cm.get(person.subentry_id)) is not None:
+            values["waist_cm"] = waist
         latest = self.store.latest(person.user_id)
         if latest is None:
             return values
@@ -317,13 +329,12 @@ class ScaleManager:
             weight_kg=full.weight_kg,
             z20=[ohm[f"{s}_20khz"] for s in segments],
             z100=[ohm[f"{s}_100khz"] for s in segments],
-            product=PRODUCT,
+            waist_cm=self.waist_cm.get(person.subentry_id),
         )
         if result.ok:
-            # Everything the algorithm reports, except its copy of the weight, which it rounds to 0.1 kg.
-            values.update({k: v for k, v in result.values.items() if k != "weight_kg"})
+            values.update(result.values)
         else:
-            _LOGGER.debug("Body composition not computed for %s: code %s", person.name, result.code)
+            _LOGGER.debug("Body composition not computed for %s: %s", person.name, result.status)
         return values
 
     def person_values(self, subentry_id: str) -> dict[str, Any]:

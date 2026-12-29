@@ -14,10 +14,12 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfMass
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ScaleConfigEntry
+from .bodycomp import BODY_FAT_RATINGS, MUSCLE_RATINGS
 from .const import SUBENTRY_PERSON
 from .coordinator import Person, ScaleManager
 from .entity import person_device, scale_device
@@ -41,6 +43,12 @@ def _percent(key: str) -> SensorEntityDescription:
     )
 
 
+def _rating(key: str, options: tuple[str, ...]) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        key=key, translation_key=key, device_class=SensorDeviceClass.ENUM, options=list(options)
+    )
+
+
 def _plain(key: str, unit: str | None = None, **kwargs: Any) -> SensorEntityDescription:
     return SensorEntityDescription(
         key=key, translation_key=key, native_unit_of_measurement=unit, state_class=MEASUREMENT, **kwargs
@@ -49,8 +57,15 @@ def _plain(key: str, unit: str | None = None, **kwargs: Any) -> SensorEntityDesc
 
 SEGMENTS = ("right_arm", "left_arm", "trunk", "right_leg", "left_leg")
 
+#: Sensors of earlier versions that no longer exist; their registry entries are removed at setup.
+REMOVED_PERSON_SENSORS: tuple[str, ...] = (
+    "muscle_percent", "bone_kg", "subcutaneous_fat_percent", "subcutaneous_fat_kg",
+    "visceral_fat_level", "body_age_years", "body_score",
+    *(f"{segment}_muscle_kg" for segment in SEGMENTS),
+)
+
 #: Keys are those of ScaleManager.person_values(): the reading itself, then bodycomp.compute()'s values.
-#: A key the algorithm does not produce simply yields a sensor that stays unknown.
+#: A key the calculation does not produce simply yields a sensor that stays unknown.
 PERSON_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="weight_kg", translation_key="weight", device_class=SensorDeviceClass.WEIGHT,
@@ -72,25 +87,27 @@ PERSON_SENSORS: tuple[SensorEntityDescription, ...] = (
     _mass("fat_free_mass_kg"),
     _percent("water_percent"),
     _mass("water_kg"),
-    _percent("muscle_percent"),
     _mass("muscle_mass_kg"),
     _mass("skeletal_muscle_kg"),
     _percent("skeletal_muscle_percent"),
-    _mass("subcutaneous_fat_kg"),
     _percent("protein_percent"),
     _mass("protein_kg"),
-    _mass("bone_kg"),
     _mass("mineral_kg"),
-    _percent("subcutaneous_fat_percent"),
-    _plain("visceral_fat_level"),
-    _plain("bmr_kcal", "kcal/d"),
-    # The library's figure, which disagreed with the scale's own screen in the one case compared (34
-    # against 50 for a 42-year-old). Shown anyway so the two can be compared over more readings.
-    _plain("body_age_years", "y"),
-    _plain("body_score"),
+    _plain("bmr_kcal", "kcal/d", suggested_display_precision=0),
     _mass("ideal_weight_kg"),
+    _plain("fat_mass_index", "kg/m²", suggested_display_precision=1),
+    _plain("fat_free_mass_index", "kg/m²", suggested_display_precision=1),
+    _plain("skeletal_muscle_index", "kg/m²", suggested_display_precision=1),
+    _rating("body_fat_rating", BODY_FAT_RATINGS),
+    _rating("muscle_rating", MUSCLE_RATINGS),
+    _mass("fat_to_lose_kg"),
+    _mass("muscle_to_gain_kg"),
+    # The Waist number is where it is entered; this copy is a measurement, so its history is kept long-term.
+    _plain("waist_cm", "cm", suggested_display_precision=1),
+    _plain("waist_to_height_ratio", suggested_display_precision=2),
+    _plain("visceral_fat_area_cm2", "cm²", suggested_display_precision=0),
     *(_mass(f"{segment}_fat_kg") for segment in SEGMENTS),
-    *(_mass(f"{segment}_muscle_kg") for segment in SEGMENTS),
+    *(_mass(f"{segment}_lean_kg") for segment in SEGMENTS),
     *(
         SensorEntityDescription(
             key=key, translation_key=f"impedance_{key}", native_unit_of_measurement="Ω", state_class=MEASUREMENT,
@@ -127,6 +144,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ScaleConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     manager = entry.runtime_data
+    _remove_retired_sensors(hass, entry)
     async_add_entities(ScaleSensor(manager, description) for description in SCALE_SENSORS)
     for subentry in entry.subentries.values():
         if subentry.subentry_type != SUBENTRY_PERSON:
@@ -136,6 +154,15 @@ async def async_setup_entry(
             (PersonSensor(manager, person, description) for description in PERSON_SENSORS),
             config_subentry_id=subentry.subentry_id,
         )
+
+
+def _remove_retired_sensors(hass: HomeAssistant, entry: ScaleConfigEntry) -> None:
+    """Drop the registry entries of sensors an earlier version created and this one no longer has."""
+    registry = er.async_get(hass)
+    retired = tuple(f"_{key}" for key in REMOVED_PERSON_SENSORS)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == "sensor" and entity.unique_id.endswith(retired):
+            registry.async_remove(entity.entity_id)
 
 
 class _Base(SensorEntity):

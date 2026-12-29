@@ -16,9 +16,6 @@ CONF_MODEL = "model"
 SEX_MALE = "male"
 SEX_FEMALE = "female"
 
-#: Body-composition variant of the algorithm. 5 = CF577_2, confirmed against the scale's own screen.
-PRODUCT = 5
-
 #: Do not reconnect more often than this; the scale advertises continuously while awake.
 MIN_SYNC_INTERVAL_SECONDS = 20
 #: Give a weigh-in time to finish before connecting: a connected scale streams a reading instead of

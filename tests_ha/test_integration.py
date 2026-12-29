@@ -9,8 +9,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.core import State
+from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_restore_cache_with_extra_data
 
 from custom_components.tare import protocol as p
 from custom_components.tare.const import DOMAIN
@@ -196,8 +198,8 @@ async def test_remove_unknown_users_only_when_asked(hass: HomeAssistant, scale) 
     assert [step for step in log if step[0] == "delete_user"] == [("delete_user", "ru-user-2")]
 
 
-async def test_sensors_reproduce_what_the_scale_displayed(hass: HomeAssistant, scale) -> None:
-    """The reading and profile behind these numbers are the ones Ryan read off the scale's own screen."""
+async def test_sensors_show_the_reading_and_its_body_composition(hass: HomeAssistant, scale) -> None:
+    """A real reading and profile; the scale's own screen showed 32.8 % fat and 49.2 % water for it."""
     log, state = scale
     entry = _entry(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -211,15 +213,26 @@ async def test_sensors_reproduce_what_the_scale_displayed(hass: HomeAssistant, s
 
     assert value("weight") == 97.15
     assert value("heart_rate") == 101
-    assert value("body_fat") == pytest.approx(32.8)
-    assert value("body_water") == pytest.approx(49.2)
-    assert value("bmi") == pytest.approx(32.8)
-    assert value("fat_trunk") == pytest.approx(16.5)
-    assert value("muscle_trunk") == pytest.approx(29.1)
-    assert value("muscle_right_arm") == pytest.approx(3.4)
-    # The library's body age. The scale's screen showed 50 for this reading; the difference is not yet
-    # understood, so this pins what the port computes, not what the scale displays.
-    assert value("body_age") == 34
+    assert value("bmi") == pytest.approx(32.8, abs=0.05)
+    # Published equations, not the vendor's: near the 32.8 % fat and 49.2 % water the scale displayed.
+    assert value("body_fat") == pytest.approx(37.3, abs=0.1)
+    assert value("body_water") == pytest.approx(44.5, abs=0.1)
+    assert value("skeletal_muscle") == pytest.approx(27.8, abs=0.1)
+    assert value("lean_mass_trunk") > value("lean_mass_right_leg") > value("lean_mass_right_arm") > 0
+    assert value("fat_trunk") > value("fat_right_leg") > value("fat_right_arm") > 0
+    assert hass.states.get("sensor.ryan_body_age") is None
+    assert hass.states.get("sensor.ryan_body_fat_rating").state == "obese"
+    assert hass.states.get("sensor.ryan_muscle_rating").state == "moderate"
+    assert value("soft_lean_mass") == pytest.approx(60.87 * 0.932, abs=0.1)
+
+    # The waist figures appear once a waist is entered, and not before.
+    assert hass.states.get("sensor.ryan_visceral_fat_area").state == "unknown"
+    assert hass.states.get("number.ryan_waist").state == "unknown"
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.ryan_waist", "value": 100}, blocking=True)
+    assert value("waist_measurement") == 100
+    assert value("waist_to_height_ratio") == pytest.approx(100 / 172)
+    assert value("visceral_fat_area") == pytest.approx(4.59 * 100 + 2.188 * 42 - 370.379)
     assert hass.states.get("sensor.cf577_78_9a_battery").state == "62"
     # The person's device hangs off the scale's.
     devices = dr.async_get(hass)
@@ -339,10 +352,36 @@ async def test_unassigned_readings_can_be_moved_to_a_person(hass: HomeAssistant,
     assert manager.person_values(person.subentry_id)["weight_kg"] == 97.45
     assert manager.store.count_unassigned(p.user_id for p in manager.people) == 1
 
-    # Nothing left to choose once the last one is moved.
-    manager.store.assign(["1796110500|"], person.subentry_id)
+
+
+async def test_a_misfiled_reading_can_be_taken_back(hass: HomeAssistant, scale) -> None:
+    """Someone weighed in under another person's profile: the reading is listed with its owner and moves."""
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    manager = entry.runtime_data
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] == "abort" and result["reason"] == "no_unassigned_readings"
+    assert result["type"] == "abort" and result["reason"] == "no_readings"
+
+    manager.store.add([_reading("person1", time=1796110000, weight=97.45), _reading("person1", time=1796120000, weight=82.0)])
+    manager._recompute()
+    assert manager.person_values("person1")["weight_kg"] == 82.0
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    labels = [option["label"] for option in result["data_schema"].schema["readings"].config["options"]]
+    assert len(labels) == 2 and labels[0].endswith("82.00 kg  ·  with body composition  ·  Ryan")
+    with patch.object(manager.store, "async_save", AsyncMock()):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"readings": ["1796120000|person1"], "person": "nobody"}
+        )
+    await hass.async_block_till_done()
+    assert result["type"] == "abort" and result["reason"] == "readings_unassigned"
+    assert result["description_placeholders"] == {"count": "1"}
+    assert manager.person_values("person1")["weight_kg"] == 97.45
+    assert manager.store.count_unassigned(p.user_id for p in manager.people) == 1
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    labels = [option["label"] for option in result["data_schema"].schema["readings"].config["options"]]
+    assert labels[0].endswith("unassigned")
 
 
 async def test_a_full_scale_does_not_cost_the_sync_and_room_is_made_first(hass: HomeAssistant, scale) -> None:
@@ -379,3 +418,33 @@ async def _press_with_refusal(hass: HomeAssistant) -> None:
         await hass.services.async_call(
             "button", "press", {"entity_id": "button.cf577_78_9a_sync_now"}, blocking=True
         )
+
+
+async def test_sensors_an_earlier_version_created_are_removed(hass: HomeAssistant, scale) -> None:
+    entry = _entry(hass)
+    registry = er.async_get(hass)
+    retired = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{ADDRESS}_person1_body_age_years", config_entry=entry)
+    also_retired = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{ADDRESS}_person1_trunk_muscle_kg", config_entry=entry)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get(retired.entity_id) is None
+    assert registry.async_get(also_retired.entity_id) is None
+    kept = {e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert f"{ADDRESS}_person1_skeletal_muscle_kg" in kept and f"{ADDRESS}_person1_body_fat_percent" in kept
+
+
+async def test_waist_survives_a_restart(hass: HomeAssistant, scale) -> None:
+    mock_restore_cache_with_extra_data(hass, [(
+        State("number.ryan_waist", "98.5"),
+        {"native_max_value": 250.0, "native_min_value": 40.0, "native_step": 0.5,
+         "native_unit_of_measurement": "cm", "native_value": 98.5},
+    )])
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert float(hass.states.get("number.ryan_waist").state) == 98.5
+    assert entry.runtime_data.waist_cm == {"person1": 98.5}
+

@@ -19,7 +19,7 @@ from .coordinator import ScaleManager
 from .entity import scale_device
 from .store import ReadingStore
 
-PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
+PLATFORMS = [Platform.SENSOR, Platform.BUTTON, Platform.NUMBER]
 
 type ScaleConfigEntry = ConfigEntry[ScaleManager]
 

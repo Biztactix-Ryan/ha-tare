@@ -57,6 +57,9 @@ class ReadingStore:
     def latest_with_impedance(self, user_id: str) -> Reading | None:
         return next((r for r in reversed(self._readings) if r.user_id == user_id and r.has_impedance), None)
 
+    def all(self) -> list[Reading]:
+        return list(self._readings)
+
     def for_user(self, user_id: str) -> list[Reading]:
         return [r for r in self._readings if r.user_id == user_id]
 
@@ -66,7 +69,8 @@ class ReadingStore:
         return [r for r in self._readings if r.user_id not in known]
 
     def assign(self, keys: Iterable[str], user_id: str) -> int:
-        """Move the readings with these keys (see reading_key) to a person. Returns how many moved."""
+        """Move the readings with these keys (see reading_key) to a person, or to nobody with an empty id.
+        Returns how many moved."""
         wanted = set(keys)
         taken = {r.time for r in self._readings if r.user_id == user_id}
         moved = 0

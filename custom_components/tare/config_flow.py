@@ -181,11 +181,16 @@ class PersonSubentryFlow(ConfigSubentryFlow):
         return self.async_show_form(step_id="reconfigure", data_schema=_person_schema(defaults), errors=errors)
 
 
+#: The "Belongs to" choice that takes a reading away from everyone.
+NOBODY = "nobody"
+
+
 class AssignReadingsFlow(OptionsFlow):
-    """The scale's Configure button: hand readings nobody owns to a person.
+    """The scale's Configure button: move readings to the person they belong to.
 
     A reading has no owner when it was taken as a guest, or under a profile that was on the scale before
-    Tare was set up.
+    Tare was set up. A reading has the wrong owner when someone weighed in under another person's profile.
+    Either can be moved to a person, or to nobody.
     """
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -193,17 +198,20 @@ class AssignReadingsFlow(OptionsFlow):
         people = {person.subentry_id: person.name for person in manager.people}
         if not people:
             return self.async_abort(reason="no_people")
-        unassigned = manager.store.unassigned(people)
-        if not unassigned:
-            return self.async_abort(reason="no_unassigned_readings")
+        readings = manager.store.all()
+        if not readings:
+            return self.async_abort(reason="no_readings")
         if user_input is not None:
-            moved = await manager.async_assign_readings(user_input[CONF_READINGS], user_input[CONF_PERSON])
+            target = user_input[CONF_PERSON]
+            moved = await manager.async_assign_readings(user_input[CONF_READINGS], "" if target == NOBODY else target)
+            if target == NOBODY:
+                return self.async_abort(reason="readings_unassigned", description_placeholders={"count": str(moved)})
             return self.async_abort(
-                reason="readings_assigned",
-                description_placeholders={"count": str(moved), "name": people[user_input[CONF_PERSON]]},
+                reason="readings_assigned", description_placeholders={"count": str(moved), "name": people[target]}
             )
         options = [
-            selector.SelectOptionDict(value=reading_key(r), label=_reading_label(r)) for r in reversed(unassigned)
+            selector.SelectOptionDict(value=reading_key(r), label=_reading_label(r, people.get(r.user_id)))
+            for r in reversed(readings)
         ]
         schema = vol.Schema(
             {
@@ -212,7 +220,10 @@ class AssignReadingsFlow(OptionsFlow):
                 ),
                 vol.Required(CONF_PERSON): selector.SelectSelector(
                     selector.SelectSelectorConfig(
-                        options=[selector.SelectOptionDict(value=k, label=v) for k, v in people.items()],
+                        options=[
+                            *(selector.SelectOptionDict(value=k, label=v) for k, v in people.items()),
+                            selector.SelectOptionDict(value=NOBODY, label="Nobody (unassigned)"),
+                        ],
                         mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 ),
@@ -221,7 +232,7 @@ class AssignReadingsFlow(OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=schema)
 
 
-def _reading_label(reading) -> str:
+def _reading_label(reading, owner: str | None) -> str:
     when = dt_util.as_local(dt_util.utc_from_timestamp(reading.time)).strftime("%Y-%m-%d %H:%M")
     detail = "with body composition" if reading.has_impedance else "weight only"
-    return f"{when}  ·  {reading.weight_kg:.2f} kg  ·  {detail}"
+    return f"{when}  ·  {reading.weight_kg:.2f} kg  ·  {detail}  ·  {owner or 'unassigned'}"
