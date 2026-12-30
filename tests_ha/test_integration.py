@@ -427,13 +427,24 @@ async def test_sensors_an_earlier_version_created_are_removed(hass: HomeAssistan
         "sensor", DOMAIN, f"{ADDRESS}_person1_body_age_years", config_entry=entry)
     also_retired = registry.async_get_or_create(
         "sensor", DOMAIN, f"{ADDRESS}_person1_trunk_muscle_kg", config_entry=entry)
+    # "muscle_percent" is retired; "skeletal_muscle_percent" ends the same way and is current.
+    current = registry.async_get_or_create(
+        "sensor", DOMAIN, f"{ADDRESS}_person1_skeletal_muscle_percent", config_entry=entry)
+    removed: list[str] = []
+    hass.bus.async_listen(
+        er.EVENT_ENTITY_REGISTRY_UPDATED,
+        lambda event: removed.append(event.data["entity_id"]) if event.data["action"] == "remove" else None,
+    )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
     assert registry.async_get(retired.entity_id) is None
     assert registry.async_get(also_retired.entity_id) is None
+    assert sorted(removed) == sorted([retired.entity_id, also_retired.entity_id])
+    assert registry.async_get(current.entity_id) is not None
     kept = {e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
     assert f"{ADDRESS}_person1_skeletal_muscle_kg" in kept and f"{ADDRESS}_person1_body_fat_percent" in kept
+    assert f"{ADDRESS}_person1_skeletal_muscle_percent" in kept
 
 
 async def test_waist_survives_a_restart(hass: HomeAssistant, scale) -> None:

@@ -159,9 +159,16 @@ async def async_setup_entry(
 def _remove_retired_sensors(hass: HomeAssistant, entry: ScaleConfigEntry) -> None:
     """Drop the registry entries of sensors an earlier version created and this one no longer has."""
     registry = er.async_get(hass)
-    retired = tuple(f"_{key}" for key in REMOVED_PERSON_SENSORS)
+    address = entry.runtime_data.address
+    # Exact unique ids: a suffix match would also catch current sensors ("skeletal_muscle_percent").
+    retired = {
+        f"{address}_{subentry.subentry_id}_{key}"
+        for subentry in entry.subentries.values()
+        if subentry.subentry_type == SUBENTRY_PERSON
+        for key in REMOVED_PERSON_SENSORS
+    }
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if entity.domain == "sensor" and entity.unique_id.endswith(retired):
+        if entity.domain == "sensor" and entity.unique_id in retired:
             registry.async_remove(entity.entity_id)
 
 

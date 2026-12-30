@@ -87,6 +87,14 @@
       }
     }
   },
+  "selector": {
+    "sex": {
+      "options": {
+        "male": "Male",
+        "female": "Female"
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "weight": {
